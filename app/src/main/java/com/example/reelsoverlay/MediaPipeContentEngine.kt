@@ -6,10 +6,10 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.HandlerThread
 import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.components.containers.AudioData
-import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier
 import com.google.mediapipe.tasks.audio.audioclassifier.AudioClassifier.AudioClassifierOptions
+import com.google.mediapipe.tasks.components.containers.AudioData
+import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector.ObjectDetectorOptions
@@ -213,9 +213,9 @@ class MediaPipeContentEngine(private val context: Context) {
                         floats.size
                     )
                     audioData.load(floats)
-                    val results = classifier.classify(audioData)
+                    val audioResult = classifier.classify(audioData)
                     val labels = mutableSetOf<String>()
-                    for (r in results) {
+                    for (r in audioResult.classificationResults()) {
                         for (c in r.classifications()) {
                             for (cat in c.categories()) {
                                 if (cat.score() >= 0.25f) {
