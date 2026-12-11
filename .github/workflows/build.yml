@@ -1,0 +1,110 @@
+name: Build Divine Algorithm APK
+
+on:
+  push:
+    branches: [ "*" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Download YAMNet, EfficientDet-Lite0 & Vosk Offline Speech Models
+        shell: python3 {0}
+        run: |
+          import os, urllib.request, zipfile
+
+          assets_dir = "app/src/main/assets"
+          os.makedirs(assets_dir, exist_ok=True)
+
+          models = [
+              (
+                  "yamnet.tflite",
+                  [
+                      "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite",
+                      "https://storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/latest/yamnet.tflite",
+                  ],
+              ),
+              (
+                  "efficientdet_lite0.tflite",
+                  [
+                      "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite",
+                      "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/latest/efficientdet_lite0.tflite",
+                  ],
+              ),
+              (
+                  "vosk-model-en.zip",
+                  [
+                      "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+                      "https://alphacephei.com/kaldi/models/vosk-model-small-en-us-0.15.zip",
+                  ],
+              ),
+          ]
+
+          for filename, urls in models:
+              dest = os.path.join(assets_dir, filename)
+              success = False
+              for url in urls:
+                  try:
+                      print(f"Downloading {filename} from {url} ...")
+                      urllib.request.urlretrieve(url, dest)
+                      size = os.path.getsize(dest)
+                      if size > 500_000:
+                          print(f"  -> OK ({size:,} bytes)")
+                          success = True
+                          break
+                  except Exception as e:
+                      print(f"  -> Retry after error: {e}")
+              if not success:
+                  raise RuntimeError(f"Failed to download model {filename}")
+
+          yamnet_path = os.path.join(assets_dir, "yamnet.tflite")
+          labels_dest = os.path.join(assets_dir, "yamnet_labels.txt")
+          extracted_labels = []
+          try:
+              with zipfile.ZipFile(yamnet_path, "r") as zf:
+                  for name in zf.namelist():
+                      if name.lower().endswith(".txt") or "label" in name.lower():
+                          raw_txt = zf.read(name).decode("utf-8", errors="replace")
+                          lines = [ln.strip() for ln in raw_txt.splitlines() if ln.strip()]
+                          if len(lines) >= 500:
+                              extracted_labels = lines
+                              print(f"Extracted {len(lines)} YAMNet labels from embedded {name}")
+                              break
+          except Exception as e:
+              print("Note while inspecting yamnet.tflite zip metadata:", e)
+
+          if not extracted_labels:
+              fallback_url = "https://storage.googleapis.com/mediapipe-tasks/audio_classifier/yamnet_label_list.txt"
+              urllib.request.urlretrieve(fallback_url, labels_dest)
+          else:
+              with open(labels_dest, "w", encoding="utf-8") as f:
+                  f.write("\n".join(extracted_labels) + "\n")
+
+          print("Verified yamnet_labels.txt size:", os.path.getsize(labels_dest), "bytes")
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK Licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Compiled APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: divine-algorithm-v1-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

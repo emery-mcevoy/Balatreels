@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  html, body { width: 100%; height: 100%; background: transparent; color: #f5f7fa; overflow: hidden; }
+
+  .hud-shell {
+    margin: 8px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(24,29,40,0.94) 0%, rgba(13,16,23,0.96) 100%);
+    border: 2px solid #3c465c;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.18);
+    padding: 8px 10px;
+  }
+
+  .hud-shell.fullscreen {
+    height: calc(100% - 16px);
+    overflow-y: auto;
+    border-color: #f4a261;
+  }
+
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pill {
+    background: linear-gradient(180deg, #2d3548, #1b202c);
+    border: 1px solid #4e5b78;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+
+  .pill.sauce { border-color: #ff9f1c; color: #ffbf69; }
+  .pill.reels { border-color: #2ec4b6; color: #80ffdb; }
+  .pill.bank { border-color: #ffd166; color: #ffd166; }
+
+  .btn {
+    background: linear-gradient(180deg, #4361ee, #2b44b8);
+    border: 1px solid #7b96ff;
+    color: #fff;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 2px 0 #18276b, inset 0 1px 0 rgba(255,255,255,0.3);
+    cursor: pointer;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn.warn { background: linear-gradient(180deg, #e63946, #9e1b26); border-color: #ff858f; box-shadow: 0 2px 0 #590d14; }
+  .btn.gold { background: linear-gradient(180deg, #f4a261, #c96f28); border-color: #ffd166; color: #16120c; box-shadow: 0 2px 0 #6e370c; }
+  .btn:disabled { opacity: 0.4; pointer-events: none; }
+
+  .preview-strip {
+    margin-top: 6px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid #2e374a;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+  }
+
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .chip-badge {
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    background: linear-gradient(180deg, #2b3344, #1a1f2b);
+    border: 1px solid #556482;
+  }
+  .chip-badge.active {
+    background: linear-gradient(180deg, #2a9d8f, #18635a);
+    border-color: #80ffdb;
+    color: #fff;
+    box-shadow: 0 0 8px rgba(46,196,182,0.6);
+  }
+  .chip-badge.virus {
+    background: linear-gradient(180deg, #9b2226, #590d14);
+    border-color: #ff758f;
+    color: #ffccd5;
+  }
+
+  .section-title {
+    margin-top: 12px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #9aa7c2;
+    border-bottom: 1px solid #2d3548;
+    padding-bottom: 3px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .card {
+    background: linear-gradient(180deg, #252c3d, #171c28);
+    border: 1px solid #485470;
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .card-title { font-size: 13px; font-weight: 800; color: #fff; }
+  .card-meta { font-size: 11px; color: #a9b6d1; }
+
+  .banner {
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #3a1c28, #220f17);
+    border: 1px solid #e63946;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+
+  .modal-box {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #272f42, #161b26);
+    border: 2px solid #ffd166;
+    text-align: center;
+  }
+
+  input[type="text"] {
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #5c6b8a;
+    background: #10141d;
+    color: #fff;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div id="app" class="hud-shell"></div>
+
+<script>
+  let expanded = false;
+  let state = null;
+  let customWordDraft = "";
+
+  function toggleDeck() {
+    expanded = !expanded;
+    if (window.AndroidGame) window.AndroidGame.setExpanded(expanded);
+    render();
+  }
+
+  window.renderGameState = function(jsonStr) {
+    try {
+      state = JSON.parse(jsonStr);
+      if (state.phase === "SHOP" || state.phase === "ALLY_OFFER" || state.phase === "GAME_OVER" || state.phase === "VICTORY" || state.pendingItemMode) {
+        if (!expanded) {
+          expanded = true;
+          if (window.AndroidGame) window.AndroidGame.setExpanded(true);
+        }
+      }
+      render();
+    } catch (e) {}
+  };
+
+  function render() {
+    const root = document.getElementById("app");
+    if (!state) {
+      root.innerHTML = `<div class="top-bar"><span class="pill">DIVINE ALGORITHM // BOOTING...</span></div>`;
+      return;
+    }
+
+    root.className = expanded ? "hud-shell fullscreen" : "hud-shell";
+
+    let html = `
+      <div class="top-bar">
+        <span class="pill">R${state.round}/10</span>
+        <span class="pill sauce">SAUCE: ${state.roundSauce} / ${state.roundTarget}</span>
+        <span class="pill reels">REELS: ${state.reelsRemaining}</span>
+        <span class="pill bank">$${state.bankSauce}</span>
+        <button class="btn" onclick="toggleDeck()">${expanded ? "MINIMIZE" : "DECK"}</button>
+      </div>
+    `;
+
+    if (state.admin) {
+      html += `<div class="banner"><span><strong>${state.admin.name}</strong> (${state.admin.tag})</span></div>`;
+    }
+
+    if (state.pendingMvName) {
+      html += `
+        <div class="banner" style="border-color:#2ec4b6;background:#122b30;">
+          <span>Multidimensional Ally offers: <strong>${state.pendingMvName}</strong></span>
+          <div>
+            <button class="btn" onclick="AndroidGame.respondMultidimensional(true)">Swap</button>
+            <button class="btn warn" onclick="AndroidGame.respondMultidimensional(false)">Keep</button>
+          </div>
+        </div>
+      `;
+    }
+
+    const sign = state.previewSauce >= 0 ? "+" : "";
+    html += `
+      <div class="preview-strip">
+        <span>${state.previewBreakdown || "Scroll a Reel"}</span>
+        <strong style="color:${state.previewSauce >= 0 ? '#80ffdb' : '#ff758f'};">${sign}${state.previewSauce}</strong>
+      </div>
+      <div class="chip-row">
+        ${(state.chips || []).map(c => `
+          <span class="chip-badge ${c.isVirus ? 'virus' : (c.triggered ? 'active' : '')}">
+            ${c.name} (${c.value >= 0 ? '+' : ''}${c.value})${c.isVirus ? ` [${c.cleanStreak}/10]` : ''}
+          </span>
+        `).join("")}
+      </div>
+    `;
+
+    if (!expanded) {
+      root.innerHTML = html;
+      return;
+    }
+
+    if (state.phase === "ALLY_OFFER" && state.pendingAlly) {
+      html += `
+        <div class="modal-box">
+          <div style="font-size:15px;font-weight:800;color:#ffd166;">ALLY ENCOUNTER</div>
+          <div style="margin:8px 0;font-size:14px;"><strong>${state.pendingAlly.creator}</strong> (${state.pendingAlly.archetype})</div>
+          <div style="display:flex;justify-content:center;gap:10px;margin-top:10px;">
+            <button class="btn gold" onclick="AndroidGame.resolveAlly(true)">Recruit ${state.pendingAlly.creator}</button>
+            <button class="btn warn" onclick="AndroidGame.resolveAlly(false)">Reject ${state.pendingAlly.creator}</button>
+          </div>
+        </div>
+      `;
+    } else if (state.phase === "GAME_OVER" || state.phase === "VICTORY") {
+      html += `
+        <div class="modal-box">
+          <div style="font-size:18px;font-weight:900;color:${state.phase === 'VICTORY' ? '#80ffdb' : '#ff758f'};">
+            ${state.phase === "VICTORY" ? "DIVINE ALGORITHM COMPILED" : "ATTENTION ENSLAVED BY ZUCK"}
+          </div>
+          <div style="margin:8px 0;font-size:13px;">Reached Round ${state.round} • Bank Sauce: ${state.bankSauce}</div>
+          <button class="btn gold" onclick="AndroidGame.restartRun()">New Run</button>
+        </div>
+      `;
+    } else if (state.phase === "SHOP") {
+      html += `
+        <div class="section-title" style="display:flex;justify-content:space-between;align-items:center;">
+          <span>ZUCK'S BLACK MARKET SHOP (Bank: $${state.bankSauce})</span>
+          <button class="btn gold" onclick="AndroidGame.nextRound()">Start Round ${state.round + 1} &rarr;</button>
+        </div>
+        <div class="grid">
+          ${(state.shopOffers || []).map(of => {
+            const isCustom = of.refId === "custom_word";
+            const slotFull = (of.category === "CHIP" && state.chips.length >= state.maxChips) ||
+                             (of.category === "SAVE" && state.saves.length >= state.maxSaves);
+            const cantAfford = state.bankSauce < of.cost;
+            return `
+              <div class="card">
+                <div>
+                  <div class="card-meta">${of.category}</div>
+                  <div class="card-title">${of.name}</div>
+                </div>
+                ${isCustom && !of.sold ? `<input type="text" placeholder="Word (6+ letters)" value="${customWordDraft}" oninput="customWordDraft=this.value" />` : ''}
+                <button class="btn gold" ${(of.sold || cantAfford || slotFull) ? 'disabled' : ''}
+                  onclick="AndroidGame.buyOffer('${of.offerId}', customWordDraft)">
+                  ${of.sold ? "SOLD" : (slotFull ? "SLOTS FULL" : `Buy ($${of.cost})`)}
+                </button>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    if (state.pendingItemMode) {
+      html += `
+        <div class="modal-box">
+          <div style="font-weight:800;color:#ffd166;margin-bottom:8px;">SELECT TARGET FOR ${state.pendingItemMode}</div>
+          <div class="chip-row" style="justify-content:center;">
+            ${(state.pendingItemMode === "STONKS"
+              ? [...(state.saves || []), ...(state.items || [])]
+              : (state.chips || [])
+            ).map(t => `<button class="btn" onclick="AndroidGame.selectTarget('${t.uid}')">${t.name}</button>`).join("")}
+            <button class="btn warn" onclick="AndroidGame.cancelTarget()">Cancel</button>
+          </div>
+        </div>
+      `;
+    }
+
+    html += `<div class="section-title">ACTIVE METAVERSE & SAVES (${state.saves.length}/${state.maxSaves})</div>`;
+    if (state.metaverse) {
+      html += `
+        <div class="card" style="margin-bottom:8px;border-color:#9d4edd;">
+          <div class="top-bar">
+            <div>
+              <div class="card-meta">METAVERSE</div>
+              <div class="card-title">${state.metaverse.name} (${state.metaverse.effectiveName})</div>
+            </div>
+            ${state.metaverse.canToggle ? `<button class="btn" onclick="AndroidGame.toggleMetaverse()">${state.metaverse.enabled ? "Turn OFF" : "Turn ON"}</button>` : ''}
+          </div>
+        </div>
+      `;
+    }
+    html += `
+      <div class="grid">
+        ${(state.saves || []).map(s => `
+          <div class="card">
+            <div class="card-title">${s.name}</div>
+            <div class="card-meta">Value: ${s.param}</div>
+          </div>
+        `).join("")}
+      </div>
+    `;
+
+    html += `<div class="section-title">ITEMS (${state.items.length})</div><div class="grid">`;
+    html += (state.items || []).map(it => `
+      <div class="card">
+        <div>
+          <div class="card-title">${it.name}</div>
+          <div class="card-meta">Power: ${it.param}</div>
+        </div>
+        <button class="btn" onclick="AndroidGame.activateItem('${it.uid}')">Activate</button>
+      </div>
+    `).join("");
+    html += `</div>`;
+
+    if (state.allies && state.allies.length > 0) {
+      html += `<div class="section-title">ALLIES</div><div class="chip-row">`;
+      html += state.allies.map(a => `<span class="chip-badge active">${a.creator} (${a.archetype})</span>`).join("");
+      html += `</div>`;
+    }
+
+    if (state.telemetry) {
+      const t = state.telemetry;
+      html += `
+        <div class="section-title">LIVE PERCEPTION TELEMETRY</div>
+        <div class="card-meta">
+          Creator: ${t.creator} • Likes: ${t.likes} • Comments: ${t.comments} • Watch: ${t.watchSec}s<br/>
+          Objects: ${t.objects || "none"} • Green: ${t.greenPct}% • Pink/Purple: ${t.pinkPct}%
+        </div>
+      `;
+    }
+
+    root.innerHTML = html;
+  }
+</script>
+</body>
+</html>
